@@ -95,6 +95,16 @@ class CalendarFeedGeneratorTest(unittest.TestCase):
         self.assertEqual(result["sessions"], ["2026-11-25", "2026-11-26"])
         self.assertEqual(result["officialSource"], venue["officialSource"])
 
+    @unittest.skipUnless(importlib.util.find_spec("exchange_calendars"), "Install the pinned dependencies to exercise the real ASEX rules")
+    def test_pinned_exchange_calendars_aseX_rules_are_constructible(self):
+        import exchange_calendars
+        venue = {"id": "ASEX", "region": "gr", "calendar": "ASEX", "aliases": ["ATHEX"], "officialSource": "https://athens.euronext.com/en/trade/trading-model/calendar?page=1"}
+        calendar = exchange_calendars.get_calendar("ASEX", start="2026-11-25", end="2026-11-27")
+        result = generator.build_venue(venue, "2026-11-25", "2026-11-27", "2026-11-27T00:00:00Z", lambda _name: calendar)
+        self.assertEqual(result["timezone"], "Europe/Athens")
+        self.assertEqual(result["regularHours"], {"open": "10:00", "close": "17:20"})
+        self.assertEqual(result["status"], "ready")
+
     def test_single_market_failure_keeps_last_good_and_reports_unknown_without_history(self):
         old = {"id": "XPAR", "region": "fr", "calendar": "XPAR", "aliases": ["Paris"], "timezone": "Europe/Paris", "regularHours": {"open": "09:00", "close": "17:30"}, "sessions": ["2026-11-26"], "overrides": {}, "validFrom": "2026-11-26", "validThrough": "2026-11-26", "status": "ready", "lastSuccessfulUpdate": "2026-11-26T00:00:00Z"}
         old_jse = {**old, "id": "XWBO", "region": "at", "calendar": "XWBO"}

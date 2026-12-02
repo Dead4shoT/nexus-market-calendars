@@ -10,6 +10,7 @@ on:
       - "generate.py"
       - "requirements.txt"
       - ".github/workflows/update-calendars.yml"
+      - "tests/**"
       - "README.md"
 
 concurrency:
