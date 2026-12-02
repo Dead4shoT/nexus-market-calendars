@@ -71,6 +71,30 @@ class FakeExchangeCalendar:
     schedule = FakeExchangeSchedule()
 
 
+class FakeWhitMondaySchedule:
+    empty = False
+    columns = {"open", "close"}
+
+    @property
+    def loc(self):
+        return self
+
+    def __getitem__(self, _date_range):
+        return self
+
+    def iterrows(self):
+        return iter([
+            (FakeDate("2027-06-18"), {"open": FakeTime("10:00"), "close": FakeTime("17:20")}),
+            (FakeDate("2027-06-21"), {"open": FakeTime("10:00"), "close": FakeTime("17:20")}),
+            (FakeDate("2027-06-22"), {"open": FakeTime("10:00"), "close": FakeTime("17:20")}),
+        ])
+
+
+class FakeWhitMondayCalendar:
+    tz = "Europe/Athens"
+    schedule = FakeWhitMondaySchedule()
+
+
 class CalendarFeedGeneratorTest(unittest.TestCase):
     def test_all_35_regions_are_configured_and_venue_keys_are_unique(self):
         config = json.loads(generator.DEFAULT_CONFIG.read_text(encoding="utf-8"))
@@ -95,6 +119,12 @@ class CalendarFeedGeneratorTest(unittest.TestCase):
         self.assertEqual(result["sessions"], ["2026-11-25", "2026-11-26"])
         self.assertEqual(result["officialSource"], venue["officialSource"])
 
+    def test_athens_official_orthodox_whit_monday_is_not_a_trading_session(self):
+        venue = {"id": "ASEX", "region": "gr", "calendar": "ASEX", "aliases": ["ATHEX"]}
+        result = generator.build_venue(venue, "2027-06-18", "2027-06-22", "2026-12-02T00:00:00Z", lambda _name: FakeWhitMondayCalendar())
+        self.assertEqual(result["sessions"], ["2027-06-18", "2027-06-22"])
+        self.assertEqual(generator.orthodox_easter(2027).isoformat(), "2027-05-02")
+
     @unittest.skipUnless(importlib.util.find_spec("exchange_calendars"), "Install the pinned dependencies to exercise the real ASEX rules")
     def test_pinned_exchange_calendars_aseX_rules_are_constructible(self):
         import exchange_calendars
@@ -104,6 +134,9 @@ class CalendarFeedGeneratorTest(unittest.TestCase):
         self.assertEqual(result["timezone"], "Europe/Athens")
         self.assertEqual(result["regularHours"], {"open": "10:00", "close": "17:20"})
         self.assertEqual(result["status"], "ready")
+        whit_monday_calendar = exchange_calendars.get_calendar("ASEX", start="2027-06-18", end="2027-06-22")
+        whit_monday_result = generator.build_venue(venue, "2027-06-18", "2027-06-22", "2026-12-02T00:00:00Z", lambda _name: whit_monday_calendar)
+        self.assertNotIn("2027-06-21", whit_monday_result["sessions"])
 
     def test_single_market_failure_keeps_last_good_and_reports_unknown_without_history(self):
         old = {"id": "XPAR", "region": "fr", "calendar": "XPAR", "aliases": ["Paris"], "timezone": "Europe/Paris", "regularHours": {"open": "09:00", "close": "17:30"}, "sessions": ["2026-11-26"], "overrides": {}, "validFrom": "2026-11-26", "validThrough": "2026-11-26", "status": "ready", "lastSuccessfulUpdate": "2026-11-26T00:00:00Z"}

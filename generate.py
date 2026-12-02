@@ -14,7 +14,7 @@ import re
 import tempfile
 import warnings
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +29,15 @@ def utc_now() -> str:
 
 def local_time(value: Any, timezone_name: str) -> str:
     return value.tz_convert(timezone_name).strftime("%H:%M")
+
+
+def orthodox_easter(year: int) -> date:
+    # Gregorian date for Orthodox Easter, valid for the feed's 2024–2030 range.
+    a, b, c = year % 4, year % 7, year % 19
+    d, e = (19 * c + 15) % 30, (2 * a + 4 * b - ((19 * c + 15) % 30) + 34) % 7
+    month = (d + e + 114) // 31
+    day = (d + e + 114) % 31 + 1
+    return date(year, month, day) + timedelta(days=13)
 
 
 def build_venue(venue: dict[str, Any], start: str, end: str, generated_at: str, calendar_factory: Any) -> dict[str, Any]:
@@ -46,8 +55,15 @@ def build_venue(venue: dict[str, Any], start: str, end: str, generated_at: str, 
 
     sessions: list[str] = []
     times: list[tuple[str, str]] = []
+    athens_whit_mondays = set()
+    if venue["calendar"] == "ASEX":
+        first_year, last_year = int(start[:4]), int(end[:4])
+        athens_whit_mondays = {(orthodox_easter(year) + timedelta(days=50)).isoformat() for year in range(first_year, last_year + 1)}
     for date, row in schedule.iterrows():
-        sessions.append(date.strftime("%Y-%m-%d"))
+        session_date = date.strftime("%Y-%m-%d")
+        if venue["calendar"] == "ASEX" and session_date in athens_whit_mondays:
+            continue
+        sessions.append(session_date)
         times.append((local_time(row[open_column], timezone_name), local_time(row[close_column], timezone_name)))
     regular_open = Counter(pair[0] for pair in times).most_common(1)[0][0]
     regular_close = Counter(pair[1] for pair in times).most_common(1)[0][0]
