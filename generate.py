@@ -34,15 +34,21 @@ def local_time(value: Any, timezone_name: str) -> str:
 def build_venue(venue: dict[str, Any], start: str, end: str, generated_at: str, calendar_factory: Any) -> dict[str, Any]:
     calendar = calendar_factory(venue["calendar"])
     timezone_name = str(calendar.tz)
-    schedule = calendar.schedule(start_date=start, end_date=end, force_special_times=True)
-    if schedule.empty or "market_open" not in schedule.columns or "market_close" not in schedule.columns:
+    schedule_source = calendar.schedule
+    if callable(schedule_source):
+        schedule = schedule_source(start_date=start, end_date=end, force_special_times=True)
+        open_column, close_column = "market_open", "market_close"
+    else:
+        schedule = schedule_source.loc[start:end]
+        open_column, close_column = "open", "close"
+    if schedule.empty or open_column not in schedule.columns or close_column not in schedule.columns:
         raise ValueError("No session schedule returned for the configured coverage range")
 
     sessions: list[str] = []
     times: list[tuple[str, str]] = []
     for date, row in schedule.iterrows():
         sessions.append(date.strftime("%Y-%m-%d"))
-        times.append((local_time(row["market_open"], timezone_name), local_time(row["market_close"], timezone_name)))
+        times.append((local_time(row[open_column], timezone_name), local_time(row[close_column], timezone_name)))
     regular_open = Counter(pair[0] for pair in times).most_common(1)[0][0]
     regular_close = Counter(pair[1] for pair in times).most_common(1)[0][0]
     overrides = {
@@ -50,7 +56,7 @@ def build_venue(venue: dict[str, Any], start: str, end: str, generated_at: str, 
         for date, (opened, closed) in zip(sessions, times)
         if opened != regular_open or closed != regular_close
     }
-    return {
+    result = {
         "id": venue["id"],
         "region": venue["region"],
         "calendar": venue["calendar"],
@@ -66,6 +72,9 @@ def build_venue(venue: dict[str, Any], start: str, end: str, generated_at: str, 
         "lastAttemptAt": generated_at,
         "gap": None,
     }
+    if venue.get("officialSource"):
+        result["officialSource"] = venue["officialSource"]
+    return result
 
 
 def read_prior(path: Path) -> dict[str, Any]:
@@ -117,7 +126,7 @@ def generate(config: dict[str, Any], output: Path, generated_at: str, calendar_f
         "generatedAt": generated_at,
         "validFrom": config["validFrom"],
         "validThrough": config["validThrough"],
-        "source": {"name": config["source"], "url": config["sourceUrl"], "license": "MIT"},
+        "source": {"name": config["source"], "url": config["sourceUrl"], "license": "MIT (generator/config), Apache-2.0 (exchange-calendars dependency)"},
         "regionPrimaryVenue": region_map,
         "venues": venues,
         "gaps": gaps,
@@ -138,9 +147,15 @@ def main() -> int:
         # feed intentionally does not export; open/close sessions are used.
         warnings.filterwarnings("ignore", message=r"\['break_start', 'break_end'\].*")
         import pandas_market_calendars as calendars
+        import exchange_calendars as exchange_calendars
     except ImportError as error:
         raise SystemExit("Install the pinned free dependencies in requirements.txt first") from error
-    output = generate(config, args.output, utc_now(), calendars.get_calendar)
+    def calendar_factory(name: str):
+        if name == "ASEX":
+            return exchange_calendars.get_calendar(name, start=config["validFrom"], end=config["validThrough"])
+        return calendars.get_calendar(name)
+
+    output = generate(config, args.output, utc_now(), calendar_factory)
     atomic_write(args.output, output)
     print(f"Updated {args.output}: {output['readyVenueCount']}/{output['venueCount']} venues ready; {len(output['gaps'])} venue gaps")
     return 0
@@ -148,3 +163,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

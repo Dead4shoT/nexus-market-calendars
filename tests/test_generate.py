@@ -48,12 +48,37 @@ class FakeCalendar:
         return FakeSchedule()
 
 
+class FakeExchangeSchedule:
+    empty = False
+    columns = {"open", "close"}
+
+    @property
+    def loc(self):
+        return self
+
+    def __getitem__(self, _date_range):
+        return self
+
+    def iterrows(self):
+        return iter([
+            (FakeDate("2026-11-25"), {"open": FakeTime("10:00"), "close": FakeTime("17:20")}),
+            (FakeDate("2026-11-26"), {"open": FakeTime("10:00"), "close": FakeTime("17:20")}),
+        ])
+
+
+class FakeExchangeCalendar:
+    tz = "Europe/Athens"
+    schedule = FakeExchangeSchedule()
+
+
 class CalendarFeedGeneratorTest(unittest.TestCase):
     def test_all_35_regions_are_configured_and_venue_keys_are_unique(self):
         config = json.loads(generator.DEFAULT_CONFIG.read_text(encoding="utf-8"))
         self.assertEqual(len(config["regions"]), 35)
         self.assertEqual(len({item["code"] for item in config["regions"]}), 35)
         self.assertEqual(len({item["id"] for item in config["venues"]}), len(config["venues"]))
+        athens = next(item for item in config["venues"] if item["id"] == "ASEX")
+        self.assertEqual(athens["officialSource"], "https://athens.euronext.com/en/trade/trading-model/calendar?page=1")
 
     def test_early_close_is_encoded_as_per_venue_override(self):
         venue = {"id": "XNYS", "region": "us", "calendar": "NYSE", "aliases": ["NYSE"]}
@@ -61,6 +86,14 @@ class CalendarFeedGeneratorTest(unittest.TestCase):
         self.assertEqual(result["sessions"], ["2026-11-25", "2026-11-27"])
         self.assertEqual(result["regularHours"], {"open": "09:30", "close": "16:00"})
         self.assertEqual(result["overrides"]["2026-11-27"]["close"], "13:00")
+
+    def test_athens_exchange_calendar_schedule_uses_local_times_and_official_reference(self):
+        venue = {"id": "ASEX", "region": "gr", "calendar": "ASEX", "aliases": ["ATHEX"], "officialSource": "https://athens.euronext.com/en/trade/trading-model/calendar?page=1"}
+        result = generator.build_venue(venue, "2026-11-25", "2026-11-27", "2026-11-27T00:00:00Z", lambda _name: FakeExchangeCalendar())
+        self.assertEqual(result["timezone"], "Europe/Athens")
+        self.assertEqual(result["regularHours"], {"open": "10:00", "close": "17:20"})
+        self.assertEqual(result["sessions"], ["2026-11-25", "2026-11-26"])
+        self.assertEqual(result["officialSource"], venue["officialSource"])
 
     def test_single_market_failure_keeps_last_good_and_reports_unknown_without_history(self):
         old = {"id": "XPAR", "region": "fr", "calendar": "XPAR", "aliases": ["Paris"], "timezone": "Europe/Paris", "regularHours": {"open": "09:00", "close": "17:30"}, "sessions": ["2026-11-26"], "overrides": {}, "validFrom": "2026-11-26", "validThrough": "2026-11-26", "status": "ready", "lastSuccessfulUpdate": "2026-11-26T00:00:00Z"}
@@ -85,3 +118,4 @@ class CalendarFeedGeneratorTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "validFrom": "2024-01-01",
   "validThrough": "2030-12-31",
-  "source": "pandas-market-calendars",
-  "sourceUrl": "https://github.com/rsheftel/pandas_market_calendars",
+  "source": "pandas-market-calendars and exchange-calendars",
+  "sourceUrl": "https://github.com/gerrymanoim/exchange_calendars",
   "regions": [
     {"code":"us","primary":"XNYS"}, {"code":"ca","primary":"XTSE"}, {"code":"mx","primary":"XMEX"}, {"code":"br","primary":"BVMF"},
     {"code":"gb","primary":"XLON"}, {"code":"ie","primary":"XDUB"}, {"code":"fr","primary":"XPAR"}, {"code":"de","primary":"XETR"},
@@ -37,7 +37,7 @@
     {"id":"XCSE","region":"dk","calendar":"XCSE","aliases":["Nasdaq Copenhagen","Copenhagen Stock Exchange","XCSE"]},
     {"id":"XHEL","region":"fi","calendar":"XHEL","aliases":["Nasdaq Helsinki","Helsinki Stock Exchange","XHEL"]},
     {"id":"XWAR","region":"pl","calendar":"XWAR","aliases":["Warsaw Stock Exchange","Gielda Papierow Wartosciowych","XWAR"]},
-    {"id":"ASEX","region":"gr","calendar":"ASEX","aliases":["Athens Stock Exchange","ATHEX","ASEX"]},
+    {"id":"ASEX","region":"gr","calendar":"ASEX","aliases":["Athens Stock Exchange","ATHEX","ASEX"],"officialSource":"https://athens.euronext.com/en/trade/trading-model/calendar?page=1"},
     {"id":"TASE","region":"il","calendar":"TASE","aliases":["Tel Aviv Stock Exchange","TASE"]},
     {"id":"XJSE","region":"za","calendar":"XJSE","aliases":["Johannesburg Stock Exchange","JSE","XJSE"]},
     {"id":"XASX","region":"au","calendar":"ASX","aliases":["Australian Securities Exchange","ASX","XASX"]},
@@ -55,3 +55,4 @@
     {"id":"XPHS","region":"ph","calendar":"XPHS","aliases":["Philippine Stock Exchange","PSE","XPHS"]}
   ]
 }
+
